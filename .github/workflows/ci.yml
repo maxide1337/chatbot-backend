@@ -1,0 +1,94 @@
+name: CI
+
+# Pipeline läuft bei jedem Push auf master und bei Pull Requests
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+
+  lint-and-test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Code auschecken
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 2. uv installieren
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+
+      # 3. Python-Version aus .python-version lesen und einrichten
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ".python-version"
+
+      # 4. Abhängigkeiten installieren (exakt wie im uv.lock)
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # 5. Linting mit ruff (schneller Python-Linter)
+      #    Installation: uv add --dev ruff
+      - name: Lint with ruff
+        run: uv run ruff check .
+        continue-on-error: true       # Noch nicht als Pflicht – kann auf false gesetzt werden
+
+      # 6. Tests mit pytest
+      #    Installation: uv add --dev pytest
+      #    Aktuell noch keine Tests vorhanden – Step ist vorbereitet
+      - name: Run tests
+        run: uv run pytest --tb=short
+        continue-on-error: true       # Solange keine Tests existieren nicht blockieren
+
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: lint-and-test              # Läuft nur wenn lint-and-test erfolgreich war
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Docker Buildx für erweiterte Build-Optionen (Multi-Platform etc.)
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Docker Image bauen und auf Fehler prüfen (kein Push – nur Validierung)
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false                 # Nur bauen, nicht pushen
+          tags: chatbot-fastapi:latest
+          cache-from: type=gha        # GitHub Actions Cache für schnellere Builds
+          cache-to: type=gha,mode=max
+
+  # ---------------------------------------------------------------------------
+  # Deploy-Job (Andeutung) – Umsetzung je nach Infrastruktur
+  #
+  # deploy:
+  #   name: Deploy
+  #   runs-on: ubuntu-latest
+  #   needs: docker-build
+  #   if: github.ref == 'refs/heads/master'   # Nur auf master deployen
+  #
+  #   steps:
+  #     - name: Login to Container Registry
+  #       uses: docker/login-action@v3
+  #       with:
+  #         registry: ghcr.io
+  #         username: ${{ github.actor }}
+  #         password: ${{ secrets.GITHUB_TOKEN }}
+  #
+  #     - name: Push & Deploy
+  #       run: |
+  #         docker push ghcr.io/${{ github.repository }}:latest
+  #         # Hier SSH, kubectl, AWS ECS o.ä. aufrufen
+  # ---------------------------------------------------------------------------

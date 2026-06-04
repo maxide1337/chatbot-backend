@@ -1,0 +1,33 @@
+services:
+
+  app:
+    build: .                          # Dockerfile im aktuellen Verzeichnis verwenden
+    ports:
+      - "8000:8000"                   # Host-Port:Container-Port
+    env_file:
+      - .env                          # Umgebungsvariablen aus .env laden (nie ins Git einchecken)
+    volumes:
+      - ./chat.db:/app/chat.db        # SQLite-Datei aus dem Container nach außen persistieren
+    restart: unless-stopped           # Container automatisch neu starten, außer bei manuellem Stop
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL (Produktions-Alternative zu SQLite)
+  # Für den Produktionsbetrieb SQLite durch PostgreSQL ersetzen:
+  #
+  # db:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     POSTGRES_USER: chatbot
+  #     POSTGRES_PASSWORD: secret      # In Produktion: Docker Secret oder .env nutzen
+  #     POSTGRES_DB: chatbot
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   ports:
+  #     - "5432:5432"
+  #
+  # Dann in .env setzen:
+  # DATABASE_URL=postgresql://chatbot:secret@db:5432/chatbot
+  # ---------------------------------------------------------------------------
+
+# volumes:
+#   postgres_data:                    # Benanntes Volume für persistente DB-Daten
